@@ -17,6 +17,8 @@ import re
 from pathlib import Path
 
 import bpy
+import sys
+import types
 
 
 _MULTI_SRGB_GAMMA = 1.0
@@ -3415,6 +3417,18 @@ classes = (
 
 
 def register():
+    # The standalone extension is canonical. If Hallway loaded first, ask it to
+    # release its embedded compatibility fallback before these public IDs register.
+    for module in tuple(sys.modules.values()):
+        if not isinstance(module, types.ModuleType):
+            continue
+        info = getattr(module, "bl_info", None)
+        if not isinstance(info, dict) or info.get("name") != "Hallway Image Gen Tools":
+            continue
+        release_fallback = getattr(module, "release_embedded_channel_packer", None)
+        if callable(release_fallback):
+            release_fallback()
+        break
     for cls in classes:
         bpy.utils.register_class(cls)
     # Be tolerant of reloads where the property may already exist.
